@@ -157,6 +157,16 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         })
     }
 
+    /// For as long as the menu is open, the hotkey is the menu's to act on:
+    /// it stands beside the entry for the copied link.
+    func menuWillOpen(_ menu: NSMenu) {
+        HotkeyController.shared.menuOpened()
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        HotkeyController.shared.menuClosed()
+    }
+
     // MARK: - Sections
 
     private func recentItem(_ recent: RecentLink, browsers: [BrowserInfo], names: ProfileNames) -> NSMenuItem {

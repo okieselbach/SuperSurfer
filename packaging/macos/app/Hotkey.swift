@@ -181,6 +181,9 @@ final class HotkeyController {
     /// What macOS answered instead, when it did not register the choice.
     private var refusal: OSStatus?
     private var pressed: (() -> Void)?
+    /// Whether the app's own menu is open. The keys are not registered
+    /// while it is: see `menuOpened`.
+    private var menuIsOpen = false
     /// When a picker or a message of the app's last went away, by the clock
     /// that events are dated with.
     private var lastDismissal: EventTime = 0
@@ -201,17 +204,44 @@ final class HotkeyController {
     /// Gives back the combination that is registered and registers the one
     /// that is chosen now. While the choice is "off" nothing is registered.
     func refresh() {
+        unregister()
+        refusal = nil
+        if Hotkey.current == .off {
+            HotkeyController.trace("off")
+        }
+        register()
+    }
+
+    /// The app's own menu has opened. It shows the keys beside its entry for
+    /// the copied link, and a menu acts on the keys it shows, if they get to
+    /// it. Registered keys do not: macOS keeps them from whatever is in
+    /// front, and holds the press back until the menu has closed. So they
+    /// are not registered for as long as the menu is open.
+    func menuOpened() {
+        menuIsOpen = true
+        if registration != nil {
+            unregister()
+            HotkeyController.trace("\(Hotkey.current.title) is left to SuperSurfer's menu while that is open")
+        }
+    }
+
+    func menuClosed() {
+        menuIsOpen = false
+        register()
+    }
+
+    private func unregister() {
         if let old = registration {
             UnregisterEventHotKey(old)
             registration = nil
         }
-        refusal = nil
+    }
+
+    /// Registers the chosen combination, unless it is registered already,
+    /// the choice is "off", or the app's own menu is open.
+    private func register() {
         let wanted = Hotkey.current
-        guard let keyCode = wanted.keyCode else {
-            HotkeyController.trace("off")
-            return
-        }
-        guard listen() else {
+        guard registration == nil, !menuIsOpen, let keyCode = wanted.keyCode, listen() else {
             return
         }
         var made: EventHotKeyRef?
@@ -225,6 +255,7 @@ final class HotkeyController {
         )
         if status == noErr, let made = made {
             registration = made
+            refusal = nil
             HotkeyController.trace("\(wanted.title) is registered")
         } else {
             refusal = status
@@ -297,11 +328,11 @@ final class HotkeyController {
 
     // MARK: - Menu
 
-    /// Puts the keys beside a menu entry, where menus show them, while macOS
-    /// has them registered.
+    /// Puts the keys beside a menu entry, where menus show them, unless
+    /// macOS did not register them.
     func mark(_ item: NSMenuItem) {
         let current = Hotkey.current
-        guard registration != nil, current != .off else {
+        guard current != .off, refusal == nil else {
             return
         }
         item.keyEquivalent = current.letter
@@ -312,11 +343,11 @@ final class HotkeyController {
     /// state as it is right now.
     func menuItem() -> NSMenuItem {
         let current = Hotkey.current
-        if current != .off && registration == nil {
+        if refusal != nil {
             // Refused before. Whatever had the keys may have let go of them.
             refresh()
         }
-        let refused = current != .off && registration == nil
+        let refused = refusal != nil
 
         var entries: [NSMenuItem] = [MenuItems.note(tr(
             "Opens the picker for the copied link, in any app",

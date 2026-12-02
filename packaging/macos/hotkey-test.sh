@@ -5,9 +5,10 @@
 # It opens Calculator, puts a link into the clipboard, presses ⌃⌥⌘V with key
 # events and checks that the picker opens at the pointer for that link while
 # Calculator stays the app in front, that a second press while it is up
-# brings no second picker, that Escape closes it, that an entry is chosen
-# with ↑ and Return and that a letter goes to an entry, and that the keys
-# open nothing once the hotkey is switched off in the menu and open the
+# brings no second picker, that Escape closes it, that the keys choose the
+# entry they stand beside while SuperSurfer's menu is open, that an entry is
+# chosen with ↑ and Return and that a letter goes to an entry, and that the
+# keys open nothing once the hotkey is switched off in the menu and open the
 # picker again when they are chosen anew. The pointer moves and menus come
 # and go while it runs, and the clipboard is left with a link of the test's,
 # so keep your hands off the Mac for the minute it takes.
