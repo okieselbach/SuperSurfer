@@ -2247,7 +2247,9 @@ func press(key: CGKeyCode, holding modifiers: [ModifierKey] = []) {
 /// the keys back.
 func testHotkey() {
     let keys = "⌃⌥⌘V"
-    let mark = "sst-hotkey.example"
+    // Its first line in the picker begins with no letter a browser begins
+    // with, which matters further down.
+    let mark = "hotkey-sst.example"
     let link = "https://\(mark)/page?utm_source=sst"
 
     func pressHotkey() {
@@ -2275,6 +2277,16 @@ func testHotkey() {
         let display = CGDisplayBounds(CGMainDisplayID())
         post(.mouseMoved, at: CGPoint(x: display.midX, y: display.midY))
         pause(0.5)
+    }
+    /// How often SuperSurfer's trace says the keys reached it.
+    func heard() -> Int {
+        return traced().filter { $0.hasSuffix(" pressed") }.count
+    }
+    /// The entry of the picker that is highlighted, if one is.
+    func highlightedEntry() -> String? {
+        return pickerEntries()
+            .first { (value($0, kAXSelectedAttribute) as? Bool) == true }
+            .flatMap { text($0, kAXTitleAttribute) }
     }
     /// Copies the link and presses the hotkey. Returns the picker's entries.
     func openWithHotkey() -> [AXUIElement] {
@@ -2307,9 +2319,28 @@ func testHotkey() {
         isInFront(calculator)
     }
 
-    say("-- Escape closes it")
-    closePicker(showing: mark)
-    say("ok    it is gone")
+    say("-- pressed once more while the picker is up, the keys ask for nothing more")
+    let heardBefore = heard()
+    pressHotkey()
+    pause(0.5)
+    guard (entryTitles(pickerEntries()).first ?? "").contains(mark) else {
+        stop("the picker went away when the keys were pressed a second time")
+    }
+    say("ok    the picker is still up")
+    if tracePath != nil {
+        // Whether SuperSurfer was told of the press at all while its menu
+        // was up. Either way no second picker may come of it.
+        say("      SuperSurfer's trace has the second press: \(heard() > heardBefore ? "yes" : "not yet")")
+    }
+
+    say("-- Escape closes it, and no second picker comes")
+    pressEscape()
+    stays("no picker is up", of: calculator, for: 2) {
+        pickerEntries().isEmpty
+    }
+    if tracePath != nil {
+        say("      by now the trace has the keys pressed \(heard()) times")
+    }
 
     say("-- an entry is chosen with the keyboard")
     entries = openWithHotkey()
@@ -2324,9 +2355,7 @@ func testHotkey() {
     press(key: 126)
     var highlighted: String?
     _ = waitUntil(2) {
-        highlighted = pickerEntries()
-            .first { (value($0, kAXSelectedAttribute) as? Bool) == true }
-            .flatMap { text($0, kAXTitleAttribute) }
+        highlighted = highlightedEntry()
         return highlighted != nil
     }
     say("      ↑ highlights: \(highlighted ?? "nothing that can be read")")
@@ -2383,8 +2412,26 @@ func testHotkey() {
         stop("with the hotkey switched off the menu says \"\(menuSaid)\"")
     }
     _ = openWithHotkey()
+    say("ok    it is up")
+
+    say("-- a letter goes to an entry that begins with it")
+    // 1 is the key that has S on it, and every Mac has Safari.
+    press(key: 1)
+    var jumped: String?
+    _ = waitUntil(2) {
+        jumped = highlightedEntry()
+        return jumped != nil
+    }
+    guard let found = jumped, found.lowercased().hasPrefix("s") else {
+        let went = jumped.map { "to \"" + $0 + "\"" } ?? "to no entry"
+        for _ in 1...3 {
+            pressEscape()
+        }
+        stop("the letter S went \(went)")
+    }
+    say("ok    S goes to \(found)")
     closePicker(showing: mark)
-    say("ok    it opened, and Escape closed it")
+    say("ok    and Escape closed the picker")
 
     calculator.terminate()
 }

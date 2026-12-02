@@ -4,12 +4,13 @@
 #
 # It opens Calculator, puts a link into the clipboard, presses ⌃⌥⌘V with key
 # events and checks that the picker opens at the pointer for that link while
-# Calculator stays the app in front, that Escape closes it, that an entry is
-# chosen with ↑ and Return, and that the keys open nothing once the hotkey is
-# switched off in the menu and open the picker again when they are chosen
-# anew. The pointer moves and menus come and go while it runs, and the
-# clipboard is left with a link of the test's, so keep your hands off the Mac
-# for the minute it takes.
+# Calculator stays the app in front, that a second press while it is up
+# brings no second picker, that Escape closes it, that an entry is chosen
+# with ↑ and Return and that a letter goes to an entry, and that the keys
+# open nothing once the hotkey is switched off in the menu and open the
+# picker again when they are chosen anew. The pointer moves and menus come
+# and go while it runs, and the clipboard is left with a link of the test's,
+# so keep your hands off the Mac for the minute it takes.
 #
 # Needs what dock-click-test.sh needs: a Mac with a logged-in session in
 # which this shell may use Accessibility, which is what it takes to press

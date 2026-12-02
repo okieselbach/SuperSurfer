@@ -192,6 +192,8 @@ The keys are meant by their place on the keyboard: V and B where a QWERTY or QWE
 
 **Permission.** None. SuperSurfer has macOS register the combination and is told when it is pressed, and of no other key. That takes neither Accessibility nor Input Monitoring, and an update changes nothing about it.
 
+**Tested, and not.** `packaging/macos/hotkey-test.sh` puts a link into the clipboard and presses ⌃⌥⌘V with key events while Calculator is in front. It checks that the picker opens at the pointer for that link and Calculator stays in front, that a second press while the picker is up brings no second one, that Escape closes it, that ↑ and Return choose an entry and a letter goes to one, and that the keys open nothing after **Off** was chosen in the menu and open the picker again once they are chosen anew. It runs in CI on macOS 15. `smoke-test.sh`, which needs no permission, reads from the app's trace whether macOS registered the keys. Not tested: keys pressed on a real keyboard, the other two combinations (`--self-test` checks what macOS is handed for them), a keyboard that has V in another place, another app that registered the same keys, VoiceOver, and macOS 27.
+
 ### Dock Click
 
 Clicking the Dock icon of the app you are already in normally does nothing on macOS. **Dock Click** in the menu gives that click a job, as on Windows and most Linux desktops:
