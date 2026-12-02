@@ -116,6 +116,7 @@ SuperSurfer stays loaded on macOS, so a link is routed in a fraction of a millis
 - **Saved Rules** — what the picker saved; remove a rule or open `rules.json`.
 - **Picker Key** — the modifier key that opens the picker (⌥ Option by default, or off).
 - **Choose Browser for Copied Link…** — the picker for the link in the clipboard.
+- **Hotkey for Copied Link** — the keys that open that picker from any app (⌃⌥⌘V by default, or off). See [A link you copied](#a-link-you-copied).
 - **Edit config.js**, **Show Config Folder**, **Show Decision Log**, **Reload Configuration**.
 - **Dock Click** — optional, and not about links: a click on the Dock icon of the app in front hides the app or minimizes its windows. See [Dock Click](#dock-click).
 - **Dock Shortcuts** — optional, and not about links either: an icon in the Dock for one profile of Edge or Chrome. See [Dock Shortcuts](#dock-shortcuts).
@@ -130,6 +131,12 @@ Hold ⌥ Option while clicking a link. A menu opens at the pointer with your bro
 A profile is listed under the name the browser has for it. If you gave its [Dock shortcut](#dock-shortcuts) a name of your own, it is listed under that one, without the browser in front: *Work* for "Edge Work". **Recent Links**, **Saved Rules** and the line that names the default browser do the same. Rest the pointer on the entry to see what the browser calls the profile. `config.js` takes either name.
 
 Without the key nothing asks: links follow `config.js`, then the saved rules, then `defaultBrowser`.
+
+### A link you copied
+
+A link in a page your browser is showing never reaches SuperSurfer, because the browser opens it itself. The same goes for the address of that page. To send one of those to another browser or profile, copy it and press **⌃⌥⌘V**, in any app. The same menu opens at the pointer. The app you are in stays in front, and the menu still takes the keyboard: ↑ and ↓ move, a letter goes to the entry that begins with it, Return chooses, Escape cancels. **Choose Browser for Copied Link…** in the menu does the same.
+
+**Hotkey for Copied Link** in the menu offers other keys, ⌃⌥B and ⌃⇧⌘V, and *Off*. The keys are SuperSurfer's in every app while it runs, so choose a combination none of your apps uses. No permission is needed for them.
 
 ### Browser profiles on macOS 27 and later
 
@@ -234,6 +241,8 @@ Copy your `~/.finicky.js` into `config.js`, add a `/** @type {import('./supersur
 **No menu bar icon (macOS)** — start the app with `open -a SuperSurfer`. If the icon was dragged out of the menu bar, this also brings it back.
 
 **The picker does not appear (macOS)** — the app the link is in may use ⌥-click itself. Choose another **Picker Key** in the menu.
+
+**The hotkey for the copied link does nothing (macOS)** — look at **Hotkey for Copied Link** in the menu. It must not be *Off*, and it shows ⚠︎ while macOS has not registered the keys. If another app of yours uses the same keys, choose another combination there. A message instead of the menu means that the clipboard holds no web address.
 
 **A saved rule is ignored** — a `handlers` entry in `config.js` matches the same link and comes first. `supersurfer test <url>` prints a `rule:` line when a saved rule decided.
 

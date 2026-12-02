@@ -91,6 +91,7 @@ enum SelfTest {
         )
 
         DockClickController.selfTest(check)
+        Hotkey.selfTest(check)
         ProfileShortcuts.selfTest(check)
         ProfileNames.selfTest(check, engine: engine)
 

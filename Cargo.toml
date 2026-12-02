@@ -1,6 +1,6 @@
 [package]
 name = "supersurfer"
-version = "0.3.6"
+version = "0.3.7"
 edition = "2021"
 description = "Cross-platform default browser router with JavaScript config"
 license = "MIT"
