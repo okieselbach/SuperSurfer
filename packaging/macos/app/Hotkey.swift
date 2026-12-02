@@ -181,15 +181,13 @@ final class HotkeyController {
     /// What macOS answered instead, when it did not register the choice.
     private var refusal: OSStatus?
     private var pressed: (() -> Void)?
-    /// Whether the app's own menu is open. The keys are not registered
-    /// while it is: see `menuOpened`.
-    private var menuIsOpen = false
     /// When a picker or a message of the app's last went away, by the clock
     /// that events are dated with.
     private var lastDismissal: EventTime = 0
-    /// How long after that a press still counts as one from before. Only
-    /// there in case macOS should date a press it held back with the moment
-    /// it hands it over.
+    /// How long after that a press still counts as one from before. macOS
+    /// 15 dates a press it held back with the time the keys went down, so
+    /// there it changes nothing. It is here in case another macOS should
+    /// date such a press with the moment it hands it over.
     private static let leeway: EventTime = 0.25
 
     private init() {}
@@ -212,24 +210,6 @@ final class HotkeyController {
         register()
     }
 
-    /// The app's own menu has opened. It shows the keys beside its entry for
-    /// the copied link, and a menu acts on the keys it shows, if they get to
-    /// it. Registered keys do not: macOS keeps them from whatever is in
-    /// front, and holds the press back until the menu has closed. So they
-    /// are not registered for as long as the menu is open.
-    func menuOpened() {
-        menuIsOpen = true
-        if registration != nil {
-            unregister()
-            HotkeyController.trace("\(Hotkey.current.title) is left to SuperSurfer's menu while that is open")
-        }
-    }
-
-    func menuClosed() {
-        menuIsOpen = false
-        register()
-    }
-
     private func unregister() {
         if let old = registration {
             UnregisterEventHotKey(old)
@@ -237,11 +217,11 @@ final class HotkeyController {
         }
     }
 
-    /// Registers the chosen combination, unless it is registered already,
-    /// the choice is "off", or the app's own menu is open.
+    /// Registers the chosen combination, unless it is registered already
+    /// or the choice is "off".
     private func register() {
         let wanted = Hotkey.current
-        guard registration == nil, !menuIsOpen, let keyCode = wanted.keyCode, listen() else {
+        guard registration == nil, let keyCode = wanted.keyCode, listen() else {
             return
         }
         var made: EventHotKeyRef?
@@ -287,6 +267,10 @@ final class HotkeyController {
     /// time with the picker up would get the picker again as soon as it is
     /// closed. A press is dated, though, so one from before this moment can
     /// be told from a new one.
+    ///
+    /// The app's own menu in the menu bar is not told of here. A press made
+    /// while that is open is held back the same way, and is the first one:
+    /// it brings the picker when the menu has closed.
     func noteDismissal() {
         lastDismissal = GetCurrentEventTime()
     }

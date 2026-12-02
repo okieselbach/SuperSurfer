@@ -184,7 +184,7 @@ The picker opens at the pointer, as it does for a click. The app you are in stay
 | **⌃⇧⌘V** | Without ⌥, for whoever has ⌃⌥ taken: the commands of VoiceOver begin with it. |
 | **Off** | No keys. The entry in the menu stays. |
 
-While the keys are in use, the menu shows them beside **Choose Browser for Copied Link…**, and with the menu open they choose that entry, as the keys of any menu do.
+While the keys are in use, the menu shows them beside **Choose Browser for Copied Link…**. Pressed while that menu is open, they wait: the picker comes when the menu has closed.
 
 **Why these keys.** A hotkey is SuperSurfer's in every app: while it is registered, no other app sees those keys pressed. So it has to be a combination nothing else uses, and the short ones with V are taken. ⇧⌘V is *Paste and Match Style* in Chrome, Edge and Slack, ⌥⌘V moves a copied file in the Finder, ⌃⌘V is *Paste Special* in Word and Excel, and ⌃⌥V is the hotkey of the clipboard manager Jumpcut. For ⌃⌥⌘V no use was found, by macOS or by an app. If something of yours has it, choose another one or **Off**.
 
@@ -192,7 +192,7 @@ The keys are meant by their place on the keyboard: V and B where a QWERTY or QWE
 
 **Permission.** None. SuperSurfer has macOS register the combination and is told when it is pressed, and of no other key. That takes neither Accessibility nor Input Monitoring, and an update changes nothing about it.
 
-**Tested, and not.** `packaging/macos/hotkey-test.sh` puts a link into the clipboard and presses ⌃⌥⌘V with key events while Calculator is in front. It checks that the picker opens at the pointer for that link and Calculator stays in front, that a second press while the picker is up brings no second one, that Escape closes it, that the keys choose the entry in SuperSurfer's menu while that is open, that ↑ and Return choose an entry and a letter goes to one, and that the keys open nothing after **Off** was chosen in the menu and open the picker again once they are chosen anew. It runs in CI on macOS 15. `smoke-test.sh`, which needs no permission, reads from the app's trace whether macOS registered the keys. Not tested: keys pressed on a real keyboard, the other two combinations (`--self-test` checks what macOS is handed for them), a keyboard that has V in another place, another app that registered the same keys, VoiceOver, and macOS 27.
+**Tested, and not.** `packaging/macos/hotkey-test.sh` puts a link into the clipboard and presses ⌃⌥⌘V with key events while Calculator is in front. It checks that the picker opens at the pointer for that link and Calculator stays in front, that a second press while the picker is up brings no second one, that Escape closes it, that the keys, pressed while SuperSurfer's menu is open, bring the picker when the menu has closed, that ↑ and Return choose an entry and a letter goes to one, and that the keys open nothing after **Off** was chosen in the menu and open the picker again once they are chosen anew. It runs in CI on macOS 15. `smoke-test.sh`, which needs no permission, reads from the app's trace whether macOS registered the keys. Not tested: keys pressed on a real keyboard, the other two combinations (`--self-test` checks what macOS is handed for them), a keyboard that has V in another place, another app that registered the same keys, VoiceOver, and macOS 27.
 
 ### Dock Click
 

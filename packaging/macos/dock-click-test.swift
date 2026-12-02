@@ -2345,7 +2345,7 @@ func testHotkey() {
         say("      SuperSurfer's trace: \(heldBack.last ?? "nothing about a press that was held back")")
     }
 
-    say("-- with SuperSurfer's menu open, the keys choose the entry they stand beside")
+    say("-- pressed with SuperSurfer's menu open, the keys bring the picker when the menu has closed")
     guard let item = statusItem(), let icon = middle(of: item) else {
         stop("SuperSurfer has no icon in the menu bar")
     }
@@ -2363,10 +2363,17 @@ func testHotkey() {
     // Away from the menu, to where the picker has room. The menu stays open.
     pointerToTheMiddle()
     pressHotkey()
-    guard pickerEntries(showing: mark) != nil else {
-        stop("with SuperSurfer's menu open \(keys) did not bring the picker. " + whatIsThereInstead())
+    pause(1)
+    let stillOpen = copiedLinkEntry(statusMenuEntries()).flatMap(middle) != nil
+    let alreadyUp = (entryTitles(pickerEntries()).first ?? "").contains(mark)
+    say("      a second later the menu is \(stillOpen ? "still open" : "closed") and the picker is \(alreadyUp ? "up" : "not up")")
+    if stillOpen {
+        pressEscape()
     }
-    say("ok    the menu closed and the picker is up")
+    guard pickerEntries(showing: mark) != nil else {
+        stop("\(keys), pressed with SuperSurfer's menu open, did not bring the picker. " + whatIsThereInstead())
+    }
+    say("ok    the picker is up")
     closePicker(showing: mark)
 
     say("-- an entry is chosen with the keyboard")
