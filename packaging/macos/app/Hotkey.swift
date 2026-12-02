@@ -181,6 +181,13 @@ final class HotkeyController {
     /// What macOS answered instead, when it did not register the choice.
     private var refusal: OSStatus?
     private var pressed: (() -> Void)?
+    /// When a picker or a message of the app's last went away, by the clock
+    /// that events are dated with.
+    private var lastDismissal: EventTime = 0
+    /// How long after that a press still counts as one from before. Only
+    /// there in case macOS should date a press it held back with the moment
+    /// it hands it over.
+    private static let leeway: EventTime = 0.25
 
     private init() {}
 
@@ -242,6 +249,17 @@ final class HotkeyController {
         return status == noErr
     }
 
+    /// To be called when a picker or a message of the app's has gone away.
+    ///
+    /// While a menu is up, macOS holds back a press of the keys and hands it
+    /// over once the menu has closed. Somebody who presses the keys a second
+    /// time with the picker up would get the picker again as soon as it is
+    /// closed. A press is dated, though, so one from before this moment can
+    /// be told from a new one.
+    func noteDismissal() {
+        lastDismissal = GetCurrentEventTime()
+    }
+
     /// The combination was pressed, or so the event says that macOS sent.
     fileprivate func handle(_ event: EventRef?) -> OSStatus {
         var id = EventHotKeyID()
@@ -256,6 +274,14 @@ final class HotkeyController {
         )
         guard status == noErr, id.signature == HotkeyController.signature, id.id == HotkeyController.number else {
             return OSStatus(eventNotHandledErr)
+        }
+        let made = GetEventTime(event)
+        if made < lastDismissal + HotkeyController.leeway {
+            HotkeyController.trace(String(
+                format: "\(Hotkey.current.title) pressed %.2f s before a picker or a message went away: not a new press",
+                lastDismissal - made
+            ))
+            return noErr
         }
         HotkeyController.trace("\(Hotkey.current.title) pressed")
         pressed?()

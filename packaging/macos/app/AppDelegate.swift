@@ -325,8 +325,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pickerMenu = menu
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
 
-        // `popUp` returns once the menu has closed. A link that asked for the
-        // picker meanwhile gets its turn now.
+        // `popUp` returns once the menu has closed. The hotkey may have been
+        // pressed while it was up, and that press arrives only now.
+        HotkeyController.shared.noteDismissal()
+        // A link that asked for the picker meanwhile gets its turn now.
         pendingPickers.removeFirst()
         if !pendingPickers.isEmpty {
             perform(#selector(showPendingPicker), with: nil, afterDelay: 0)
@@ -357,7 +359,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// pressed twice, though, and pickers and messages wait for one another:
     /// the second press would bring the picker up again once the first one
     /// is closed. So a press counts for nothing while what an earlier one
-    /// asked for is on its way or still on screen.
+    /// asked for is on its way or still on screen. A press that macOS held
+    /// back while the picker was up never gets here: see `noteDismissal`.
     func hotkeyPressed() {
         guard !clipboardLinkUnderWay, pendingPickers.isEmpty, pendingAlerts.isEmpty, pendingQuestions.isEmpty else {
             return
@@ -533,6 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The name is there to be typed over.
         alert.window.initialFirstResponder = field
         let response = alert.runModal()
+        HotkeyController.shared.noteDismissal()
 
         pendingQuestions.removeFirst()
         if response == .alertFirstButtonReturn {
@@ -559,6 +563,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "OK")
         }
         let response = alert.runModal()
+        HotkeyController.shared.noteDismissal()
 
         pendingAlerts.removeFirst()
         if let action = message.action, response == .alertFirstButtonReturn {

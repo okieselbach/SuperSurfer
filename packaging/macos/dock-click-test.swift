@@ -2339,7 +2339,10 @@ func testHotkey() {
         pickerEntries().isEmpty
     }
     if tracePath != nil {
-        say("      by now the trace has the keys pressed \(heard()) times")
+        // macOS holds a press back while a menu is up and hands it over when
+        // the menu has closed. SuperSurfer says so when it gets one.
+        let heldBack = traced().filter { $0.contains("not a new press") }
+        say("      SuperSurfer's trace: \(heldBack.last ?? "nothing about a press that was held back")")
     }
 
     say("-- an entry is chosen with the keyboard")
