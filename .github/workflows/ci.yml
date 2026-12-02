@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    # The second branch is here only while its change is tried on a Mac.
-    branches: [main, claude/relaxed-feynman-ctctma]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -174,13 +173,7 @@ jobs:
       # opens and takes the keyboard.
       - name: Hotkey test
         timeout-minutes: 10
-        run: |
-          # TEMPORARY: five times while this branch is tried on a Mac. Once
-          # is what stays.
-          for round in 1 2 3 4 5; do
-            echo "=== round $round"
-            bash packaging/macos/hotkey-test.sh dist/SuperSurfer.app
-          done
+        run: bash packaging/macos/hotkey-test.sh dist/SuperSurfer.app
 
       - name: Archive app bundle
         run: ditto -c -k --sequesterRsrc --keepParent dist/SuperSurfer.app dist/SuperSurfer.app.zip
@@ -214,32 +207,6 @@ jobs:
       - name: Dock shortcut test
         timeout-minutes: 15
         run: bash packaging/macos/dock-shortcut-test.sh dist/SuperSurfer.app
-
-  # TEMPORARY, while this branch is tried on a Mac: the hotkey on the newest
-  # macOS GitHub has, with the app the build made. Comes out again before the
-  # change is offered for main.
-  hotkey-macos-26:
-    name: Hotkey (macOS 26, temporary)
-    needs: build-macos
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: supersurfer-macos
-          path: dist
-
-      - name: Unpack app bundle
-        run: ditto -x -k dist/SuperSurfer.app.zip dist
-
-      - name: Hotkey test
-        timeout-minutes: 15
-        run: |
-          for round in 1 2 3 4 5; do
-            echo "=== round $round"
-            bash packaging/macos/hotkey-test.sh dist/SuperSurfer.app
-          done
 
   release:
     name: GitHub Release

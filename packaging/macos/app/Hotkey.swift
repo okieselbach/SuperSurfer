@@ -185,9 +185,9 @@ final class HotkeyController {
     /// that events are dated with.
     private var lastDismissal: EventTime = 0
     /// How long after that a press still counts as one from before. macOS
-    /// 15 dates a press it held back with the time the keys went down, so
-    /// there it changes nothing. It is here in case another macOS should
-    /// date such a press with the moment it hands it over.
+    /// 15 and 26 date a press they held back with the time the keys went
+    /// down, so there it changes nothing. It is here in case another macOS
+    /// should date such a press with the moment it hands it over.
     private static let leeway: EventTime = 0.25
 
     private init() {}
