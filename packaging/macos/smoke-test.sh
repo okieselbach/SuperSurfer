@@ -7,7 +7,8 @@
 #   2. First-run setup gets past a browser profile list it may not read,
 #      which is what every browser's data looks like on macOS 27 and later.
 #   3. The app starts, stays loaded, receives a link the way macOS delivers
-#      it to the default browser, routes it and hands it to Safari.
+#      it to the default browser, routes it and hands it to Safari. On the
+#      way it has macOS register its hotkey, unless that is switched off.
 #
 # Everything runs against a scratch HOME; the real configuration, rules and
 # logs are not touched.
@@ -123,6 +124,20 @@ if ! wait_for 30 app_is_running dev.supersurfer.app; then
 fi
 STARTED_RSS_KB="$(ps -o rss= -p "$PID" | tr -d ' ')"
 
+# The app has macOS register its hotkey when it starts, which takes no
+# permission, and says in its trace how that went. Which keys they are is a
+# choice in its menu, so this does not ask for particular ones: only that
+# macOS registered them, or that the choice is "off".
+if ! wait_for 10 grep -qF "SuperSurfer: hotkey: " "$TRACE"; then
+  echo "FAIL: the app's trace has no word about its hotkey" >&2
+  exit 1
+fi
+echo "hotkey:  $(grep -F "SuperSurfer: hotkey: " "$TRACE" | tail -n 1)"
+if grep -qF "hotkey: macOS " "$TRACE"; then
+  echo "FAIL: macOS did not register the hotkey" >&2
+  exit 1
+fi
+
 # The same thing macOS does on a link click: a URL event for the app.
 open -a "$APP" "$LINK"
 
@@ -164,7 +179,7 @@ if ! wait_for 30 grep -qF "$LINK?n=7" "$LOG"; then
   exit 1
 fi
 sleep 2
-sed 's/^/timing:  /' "$TRACE"
+sed -n '/hotkey: /!s/^/timing:  /p' "$TRACE"
 
 RSS_KB="$(ps -o rss= -p "$PID" | tr -d ' ')"
 echo "memory:  resident set $(( STARTED_RSS_KB / 1024 )) MB after start, $(( RSS_KB / 1024 )) MB after seven links"

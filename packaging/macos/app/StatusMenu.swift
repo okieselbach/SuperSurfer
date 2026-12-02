@@ -107,10 +107,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         )) {
             app.chooseBrowserForClipboardLink()
         }
-        // The keys that do the same from any app, beside the entry.
+        // The keys that do the same from any app, beside the entry. The
+        // entry for the choice of keys is made first: it asks macOS once
+        // more for keys that it did not get before.
+        let hotkey = HotkeyController.shared.menuItem()
         HotkeyController.shared.mark(copiedLink)
         menu.addItem(copiedLink)
-        menu.addItem(HotkeyController.shared.menuItem())
+        menu.addItem(hotkey)
 
         menu.addItem(.separator())
         if let configPath = status?.configPath {
