@@ -59,6 +59,7 @@ swiftc -O -wmo -swift-version 5 \
   "$SOURCES"/*.swift \
   "$CORE" $NATIVE_LIBS \
   -framework Cocoa \
+  -framework Carbon \
   -framework ServiceManagement \
   -Xlinker -dead_strip \
   -o "$MACOS/SuperSurfer"

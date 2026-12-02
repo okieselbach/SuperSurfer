@@ -111,6 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let routeQueue = DispatchQueue(label: "dev.supersurfer.route", qos: .userInteractive)
     private var statusMenu: StatusMenuController?
     private var pendingPickers: [Decision] = []
+    /// Whether the engine is being asked about the link in the clipboard
+    /// right now, for a picker that is not up yet.
+    private var clipboardLinkUnderWay = false
     private var pickerMenu: NSMenu?
     private var pendingAlerts: [(title: String, text: String, action: AlertAction?)] = []
     private var pendingQuestions: [TextQuestion] = []
@@ -131,6 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         warmUp()
         // Does nothing unless Dock Click was chosen in the menu.
         DockClickController.shared.refresh()
+        // The key combination for "Choose Browser for Copied Link…".
+        HotkeyController.shared.start { [weak self] in
+            self?.hotkeyPressed()
+        }
     }
 
     /// Opening the app again (Finder, Spotlight, `open -a`) shows its menu,
@@ -191,7 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         opener: OpenerInfo?,
         modifiers: ModifierState,
         askUser: Bool,
-        started: DispatchTime?
+        started: DispatchTime?,
+        then finished: (() -> Void)? = nil
     ) {
         let engine = self.engine
         let queued = DispatchTime.now()
@@ -205,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             DispatchQueue.main.async {
                 self.finishRoute(input: input, reply: reply, askUser: askUser, times: times)
+                finished?()
             }
         }
     }
@@ -316,8 +325,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pickerMenu = menu
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
 
-        // `popUp` returns once the menu has closed. A link that asked for the
-        // picker meanwhile gets its turn now.
+        // `popUp` returns once the menu has closed. The hotkey may have been
+        // pressed while it was up, and that press arrives only now.
+        HotkeyController.shared.noteDismissal()
+        // A link that asked for the picker meanwhile gets its turn now.
         pendingPickers.removeFirst()
         if !pendingPickers.isEmpty {
             perform(#selector(showPendingPicker), with: nil, afterDelay: 0)
@@ -331,13 +342,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showAlert(
                 title: tr("No link in the clipboard", "Kein Link in der Zwischenablage"),
                 text: tr(
-                    "Copy a web address first, then choose this command again.",
-                    "Kopiere zuerst eine Webadresse und wähle den Befehl dann erneut."
+                    "Copy a web address first, then try again.",
+                    "Kopiere zuerst eine Webadresse und versuche es dann erneut."
                 )
             )
             return
         }
-        route(text, opener: nil, modifiers: ModifierState(), askUser: true, started: nil)
+        clipboardLinkUnderWay = true
+        route(text, opener: nil, modifiers: ModifierState(), askUser: true, started: nil) {
+            // By now the picker is in line to be shown, if there is to be one.
+            self.clipboardLinkUnderWay = false
+        }
+    }
+
+    /// The hotkey asks for the same as the menu entry. A key is easily
+    /// pressed twice, though, and pickers and messages wait for one another:
+    /// the second press would bring the picker up again once the first one
+    /// is closed. So a press counts for nothing while what an earlier one
+    /// asked for is on its way or still on screen. A press that macOS held
+    /// back while the picker was up never gets here: see `noteDismissal`.
+    func hotkeyPressed() {
+        guard !clipboardLinkUnderWay, pendingPickers.isEmpty, pendingAlerts.isEmpty, pendingQuestions.isEmpty else {
+            return
+        }
+        chooseBrowserForClipboardLink()
     }
 
     // MARK: - Actions from the menus
@@ -508,6 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The name is there to be typed over.
         alert.window.initialFirstResponder = field
         let response = alert.runModal()
+        HotkeyController.shared.noteDismissal()
 
         pendingQuestions.removeFirst()
         if response == .alertFirstButtonReturn {
@@ -534,6 +563,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "OK")
         }
         let response = alert.runModal()
+        HotkeyController.shared.noteDismissal()
 
         pendingAlerts.removeFirst()
         if let action = message.action, response == .alertFirstButtonReturn {

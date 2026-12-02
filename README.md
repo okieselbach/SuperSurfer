@@ -136,6 +136,7 @@ The menu:
 | **Saved Rules** | The rules in [`rules.json`](#saved-rules-rulesjson). Remove one, or open the file. |
 | **Picker Key** | Which modifier key opens the picker: ⌥ Option (default), ⇧ Shift, ⌃ Control, ⌘ Command, fn, or off. |
 | **Choose Browser for Copied Link…** | The picker for the link in the clipboard. Also the quickest way to see how a link *would* be routed. |
+| **Hotkey for Copied Link** | The key combination that opens that picker from any app: ⌃⌥⌘V (default), ⌃⌥B, ⌃⇧⌘V, or off. See [Hotkey for the copied link](#hotkey-for-the-copied-link). |
 | **Edit config.js**, **Show Config Folder**, **Show Decision Log**, **Reload Configuration** | Shortcuts to the files. Config changes are picked up on the next link by themselves, and the list of browsers and profiles is refreshed in the background; reloading re-reads all of it at once, e.g. right after adding a browser profile. |
 | **Dock Click** | Not about links: what a click on the Dock icon of the app in front does. Off unless you choose otherwise. See [Dock Click](#dock-click). |
 | **Dock Shortcuts** | Not about links either: an icon in the Dock for one profile of Edge or Chrome, which brings that profile's window to the front. See [Dock Shortcuts](#dock-shortcuts). |
@@ -163,6 +164,35 @@ Escape closes the menu and the link is not opened. Without the key, nothing ever
 `config.js` and `rules.json` may name a profile of Chrome, Edge and the like in three ways: as the browser calls it (`"edge:Oliver"`), by its folder (`"edge:Profile 1"`), or by the name you gave its Dock shortcut (`"edge:Work"`). SuperSurfer looks in that order. Capitals do not matter (`"edge:work"`), though only those of the letters A to Z. Whichever is written, the line at the top of the picker names the profile the way the rest of the menu does, and the checkmark is at that profile. Name and folder are easy to mix up: Edge calls its second profile "Profile 2" and keeps it in the folder "Profile 1". A rule the picker saves has the browser's name for the profile.
 
 Some apps use ⌥-click themselves (browsers download the link target). Pick another key in the menu if that gets in the way.
+
+### Hotkey for the copied link
+
+The picker key needs a click that comes by SuperSurfer. A link in a page a browser is showing does not: the browser opens it itself. Neither does the address of that page, or a link that is only text. For those there is **Choose Browser for Copied Link…** in the menu, and a key combination that does the same from any app:
+
+1. copy the link,
+2. press **⌃⌥⌘V**,
+3. choose the browser or profile.
+
+The picker opens at the pointer, as it does for a click. The app you are in stays in front, and the picker takes the keyboard all the same: ↑ and ↓ move through it, a letter goes to the entry that begins with it, Return chooses, and Escape closes it with nothing opened. If the clipboard holds no link, a message says so. While a picker or a message of SuperSurfer's is up, pressing the keys once more does nothing.
+
+**Hotkey for Copied Link** in the menu has the choice:
+
+| Choice | |
+|---|---|
+| **⌃⌥⌘V** *(default)* | Control, Option and Command are the three keys left of the space bar, and V is the key for pasting. |
+| **⌃⌥B** | Shorter, with B for browser. In text fields macOS has these keys for "one word back", which is given up with them. |
+| **⌃⇧⌘V** | Without ⌥, for whoever has ⌃⌥ taken: the commands of VoiceOver begin with it. |
+| **Off** | No keys. The entry in the menu stays. |
+
+While the keys are in use, the menu shows them beside **Choose Browser for Copied Link…**. Pressed while that menu is open, they wait: the picker comes when the menu has closed.
+
+**Why these keys.** A hotkey is SuperSurfer's in every app: while it is registered, no other app sees those keys pressed. So it has to be a combination nothing else uses, and the short ones with V are taken. ⇧⌘V is *Paste and Match Style* in Chrome, Edge and Slack, ⌥⌘V moves a copied file in the Finder, ⌃⌘V is *Paste Special* in Word and Excel, and ⌃⌥V is the hotkey of the clipboard manager Jumpcut. For ⌃⌥⌘V no use was found, by macOS or by an app, with one exception: the commands of VoiceOver begin with ⌃⌥, so with VoiceOver on, ⌃⇧⌘V is the one to choose. If something else of yours has the keys, choose another combination or **Off**.
+
+The keys are meant by their place on the keyboard: V and B where a QWERTY or QWERTZ keyboard has them.
+
+**Permission.** None. SuperSurfer has macOS register the combination and is told when it is pressed, and of no other key. That takes neither Accessibility nor Input Monitoring, and an update changes nothing about it.
+
+**Tested, and not.** `packaging/macos/hotkey-test.sh` puts a link into the clipboard and presses ⌃⌥⌘V with key events while Calculator is in front. It checks that the picker opens at the pointer for that link and Calculator stays in front, that a second press while the picker is up brings no second one, that Escape closes it, that the keys, pressed while SuperSurfer's menu is open, bring the picker when the menu has closed, that ↑ and Return choose an entry and a letter goes to one, and that the keys open nothing after **Off** was chosen in the menu and open the picker again once they are chosen anew. It runs in CI on macOS 15, where it passed five times in a row, as it did on GitHub's macOS 26 runner. `smoke-test.sh`, which needs no permission, reads from the app's trace whether macOS registered the keys. Not tested: keys pressed on a real keyboard, the other two combinations (`--self-test` checks what macOS is handed for them), a keyboard that has V in another place, another app that registered the same keys, VoiceOver, and macOS 27.
 
 ### Dock Click
 
@@ -389,6 +419,12 @@ The Dock shortcuts have one too. It starts Edge and Chrome with profiles of its 
 bash packaging/macos/dock-shortcut-test.sh
 ```
 
+So has the hotkey for the copied link. It presses the keys, which takes the same permission for the terminal, and a minute. It leaves a link of its own in the clipboard:
+
+```bash
+bash packaging/macos/hotkey-test.sh
+```
+
 When replacing an installed copy, quit the running app first (menu → Quit SuperSurfer); the next link or `open -a SuperSurfer` starts the new one.
 
 To sign with a Developer ID instead of ad hoc (hardened runtime and timestamp, as notarization requires):
@@ -454,7 +490,7 @@ supersurfer doctor
 Bump the version in `Cargo.toml`, `Cargo.lock` and `packaging/macos/Info.plist`, merge to `main`, then publish in one of three ways. Each ends in the same CI run, which builds every platform and attaches the binaries:
 
 - **From the Actions page:** CI → Run workflow → branch `main`, tick *Publish a GitHub release*. This creates the tag `v<version>` and the release.
-- **With a tag:** `git tag v0.3.6 && git push origin v0.3.6`.
+- **With a tag:** `git tag v0.3.7 && git push origin v0.3.7`.
 - **From the Releases page:** create a release with a new tag `v<version>` on `main`. CI adds the binaries a few minutes later, and the notes if you left them empty.
 
 ## Architecture
@@ -490,7 +526,7 @@ v0.3.x is usable as a default browser on macOS, Windows, and Linux:
 - Matcher helpers (`host`, `domain`, `suffix`, `glob`, `path`, `regex`, `all`, `not`, `processRunning`)
 - Built-in URL cleaning with `route` / `direct` / `off` modes (safelink unwrapping, UTM stripping)
 - macOS `SuperSurfer.app` bundle + Launch Services / duti registration
-- macOS menu bar app that stays loaded: recent links, picker on a modifier key, launch at login
+- macOS menu bar app that stays loaded: recent links, picker on a modifier key, a hotkey for the link in the clipboard, launch at login
 - macOS Dock Click (optional): a click on the Dock icon of the app in front hides the app or minimizes its windows
 - macOS Dock shortcuts (optional): an icon in the Dock per Edge or Chrome profile that brings the profile's window to the front
 - Saved rules in `rules.json`, managed by the picker or `supersurfer rules`

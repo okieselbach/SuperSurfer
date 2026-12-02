@@ -19,6 +19,12 @@ import Cocoa
 //                             <SuperSurfer's trace> [dock] [start]
 //   dock-click-test unanswered <scratch HOME> <SuperSurfer.app>
 //                              <SuperSurfer's trace>
+//
+// and for hotkey-test.sh, which tests the hotkey for the copied link:
+//
+//   dock-click-test hotkey      SuperSurfer runs with the hotkey it comes
+//                               with; the test presses it, and switches it
+//                               off and on in the menu
 
 func say(_ text: String) {
     print(text)
@@ -1334,25 +1340,37 @@ func openPicker(for link: String, showing mark: String) -> [AXUIElement] {
     guard clickDownMenu([entry]) else {
         stop("SuperSurfer's menu has no entry that opens the picker; it has \(menuAtLastMiss)")
     }
+    guard let entries = pickerEntries(showing: mark) else {
+        stop("the picker did not open for \(link). \(whatIsThereInstead())")
+    }
+    return entries
+}
+
+/// The picker's entries once it is up with `mark` in its first line. Nil if
+/// ten seconds pass without that.
+func pickerEntries(showing mark: String) -> [AXUIElement]? {
     var entries: [AXUIElement] = []
     let up = waitUntil(10) {
         entries = pickerEntries()
         return (entryTitles(entries).first ?? "").contains(mark)
     }
-    guard up else {
-        let found = besideThePointer().map { point -> String in
-            guard let element = superSurferElement(at: point) else {
-                return "nothing of SuperSurfer's"
-            }
-            return "\(text(element, kAXRoleAttribute) ?? "?") \"\(text(element, kAXTitleAttribute) ?? "")\""
+    return up ? entries : nil
+}
+
+/// For a picker that did not come: what is beside the pointer and what
+/// SuperSurfer has on screen, in words. Closes whatever menu is up.
+func whatIsThereInstead() -> String {
+    let found = besideThePointer().map { point -> String in
+        guard let element = superSurferElement(at: point) else {
+            return "nothing of SuperSurfer's"
         }
-        let own = elements(superSurfer(), kAXChildrenAttribute).map { text($0, kAXRoleAttribute) ?? "?" }
-        for _ in 1...3 {
-            pressEscape()
-        }
-        stop("the picker did not open for \(link). Beside the pointer: \(found). SuperSurfer itself has: \(own)")
+        return "\(text(element, kAXRoleAttribute) ?? "?") \"\(text(element, kAXTitleAttribute) ?? "")\""
     }
-    return entries
+    let own = elements(superSurfer(), kAXChildrenAttribute).map { text($0, kAXRoleAttribute) ?? "?" }
+    for _ in 1...3 {
+        pressEscape()
+    }
+    return "Beside the pointer: \(found). SuperSurfer itself has: \(own)"
 }
 
 /// Closes the picker without a choice, which opens nothing.
@@ -2181,6 +2199,277 @@ func testUnanswered(home: String, superSurfer: String, trace: String) {
     tidyUp()
 }
 
+// MARK: - The hotkey for the copied link
+
+/// A modifier key on the left of the keyboard: the number of the key, and
+/// the flag an event carries while the key is held.
+struct ModifierKey {
+    let key: CGKeyCode
+    let flag: CGEventFlags
+}
+
+let leftControl = ModifierKey(key: 59, flag: .maskControl)
+let leftOption = ModifierKey(key: 58, flag: .maskAlternate)
+let leftCommand = ModifierKey(key: 55, flag: .maskCommand)
+
+/// A key pressed the way a hand at the keyboard does it: the modifier keys
+/// go down one after the other, the key goes down and comes up, and the
+/// modifier keys are let go. So they are still held when what the keys ask
+/// for begins, as they are under a hand.
+func press(key: CGKeyCode, holding modifiers: [ModifierKey] = []) {
+    var held: CGEventFlags = []
+    func send(_ code: CGKeyCode, down: Bool) {
+        guard let event = CGEvent(keyboardEventSource: mouse, virtualKey: code, keyDown: down) else {
+            stop("could not make a key event")
+        }
+        if !modifiers.isEmpty {
+            event.flags = held
+        }
+        event.post(tap: .cghidEventTap)
+        usleep(20_000)
+    }
+    for modifier in modifiers {
+        held.insert(modifier.flag)
+        send(modifier.key, down: true)
+    }
+    send(key, down: true)
+    usleep(40_000)
+    send(key, down: false)
+    for modifier in modifiers.reversed() {
+        held.remove(modifier.flag)
+        send(modifier.key, down: false)
+    }
+}
+
+/// The hotkey as the app comes with it, ⌃⌥⌘V. It opens the picker for the
+/// link in the clipboard while another app is in front, the picker takes
+/// the keyboard and that app stays in front, and "Off" in the menu gives
+/// the keys back.
+func testHotkey() {
+    let keys = "⌃⌥⌘V"
+    // Its first line in the picker begins with no letter a browser begins
+    // with, which matters further down.
+    let mark = "hotkey-sst.example"
+    let link = "https://\(mark)/page?utm_source=sst"
+
+    func pressHotkey() {
+        // 9 is the key that has V on it.
+        press(key: 9, holding: [leftControl, leftOption, leftCommand])
+    }
+    func copy(_ what: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(what, forType: .string)
+        pause(0.3)
+    }
+    func copied() -> String {
+        return NSPasteboard.general.string(forType: .string) ?? ""
+    }
+    /// What SuperSurfer's trace has about the hotkey.
+    func traced() -> [String] {
+        guard let path = tracePath, let log = try? String(contentsOfFile: path, encoding: .utf8) else {
+            return []
+        }
+        return log.components(separatedBy: "\n").filter { $0.contains("hotkey:") }
+    }
+    /// The picker opens with a corner at the pointer. In the middle of the
+    /// display it has room to every side.
+    func pointerToTheMiddle() {
+        let display = CGDisplayBounds(CGMainDisplayID())
+        post(.mouseMoved, at: CGPoint(x: display.midX, y: display.midY))
+        pause(0.5)
+    }
+    /// How often SuperSurfer's trace says the keys reached it.
+    func heard() -> Int {
+        return traced().filter { $0.hasSuffix(" pressed") }.count
+    }
+    /// The entry of the picker that is highlighted, if one is.
+    func highlightedEntry() -> String? {
+        return pickerEntries()
+            .first { (value($0, kAXSelectedAttribute) as? Bool) == true }
+            .flatMap { text($0, kAXTitleAttribute) }
+    }
+    /// Copies the link and presses the hotkey. Returns the picker's entries.
+    func openWithHotkey() -> [AXUIElement] {
+        pointerToTheMiddle()
+        copy(link)
+        let before = traced().count
+        pressHotkey()
+        guard let entries = pickerEntries(showing: mark) else {
+            let since = Array(traced().dropFirst(before))
+            stop("\(keys) did not open the picker. Since the keys were pressed SuperSurfer's trace has \(since). "
+                + whatIsThereInstead())
+        }
+        return entries
+    }
+
+    if tracePath != nil {
+        guard waitUntil(10, { traced().contains { $0.contains("\(keys) is registered") } }) else {
+            stop("SuperSurfer's trace does not say that macOS registered \(keys) for it; it has \(traced())")
+        }
+        say("ok    macOS has registered \(keys) for SuperSurfer")
+    }
+
+    let calculator = bringToFront("Calculator", "com.apple.calculator", windows: 1)
+
+    say("-- \(keys) opens the picker for the link in the clipboard")
+    var entries = openWithHotkey()
+    var lines = entryTitles(entries)
+    say("ok    it is up at the pointer: \(lines.prefix(2).joined(separator: " | "))")
+    expect("\(name(calculator)) is still the app in front", of: calculator) {
+        isInFront(calculator)
+    }
+
+    say("-- pressed once more while the picker is up, the keys ask for nothing more")
+    let heardBefore = heard()
+    pressHotkey()
+    pause(0.5)
+    guard (entryTitles(pickerEntries()).first ?? "").contains(mark) else {
+        stop("the picker went away when the keys were pressed a second time")
+    }
+    say("ok    the picker is still up")
+    if tracePath != nil {
+        // Whether SuperSurfer was told of the press at all while its menu
+        // was up. Either way no second picker may come of it.
+        say("      SuperSurfer's trace has the second press: \(heard() > heardBefore ? "yes" : "not yet")")
+    }
+
+    say("-- Escape closes it, and no second picker comes")
+    pressEscape()
+    stays("no picker is up", of: calculator, for: 2) {
+        pickerEntries().isEmpty
+    }
+    if tracePath != nil {
+        // macOS holds a press back while a menu is up and hands it over when
+        // the menu has closed. SuperSurfer says so when it gets one.
+        let heldBack = traced().filter { $0.contains("not a new press") }
+        say("      SuperSurfer's trace: \(heldBack.last ?? "nothing about a press that was held back")")
+    }
+
+    say("-- pressed with SuperSurfer's menu open, the keys bring the picker when the menu has closed")
+    guard let item = statusItem(), let icon = middle(of: item) else {
+        stop("SuperSurfer has no icon in the menu bar")
+    }
+    copy(link)
+    post(.mouseMoved, at: icon)
+    pause(0.3)
+    press(at: icon)
+    let copiedLinkEntry = entryTitled(["Choose Browser for Copied Link…", "Browser für kopierten Link wählen …"])
+    guard waitUntil(6, { copiedLinkEntry(statusMenuEntries()).flatMap(middle) != nil }) else {
+        for _ in 1...3 {
+            pressEscape()
+        }
+        stop("SuperSurfer's menu did not open")
+    }
+    // Away from the menu, to where the picker has room. The menu stays open.
+    pointerToTheMiddle()
+    pressHotkey()
+    pause(1)
+    let stillOpen = copiedLinkEntry(statusMenuEntries()).flatMap(middle) != nil
+    let alreadyUp = (entryTitles(pickerEntries()).first ?? "").contains(mark)
+    say("      a second later the menu is \(stillOpen ? "still open" : "closed") and the picker is \(alreadyUp ? "up" : "not up")")
+    if stillOpen {
+        pressEscape()
+    }
+    guard pickerEntries(showing: mark) != nil else {
+        stop("\(keys), pressed with SuperSurfer's menu open, did not bring the picker. " + whatIsThereInstead())
+    }
+    say("ok    the picker is up")
+    closePicker(showing: mark)
+
+    say("-- an entry is chosen with the keyboard")
+    entries = openWithHotkey()
+    lines = entryTitles(entries)
+    // The picker's first line is the link it is for, without "https://",
+    // and its last entry copies that link.
+    let shown = "https://" + (lines.first ?? "")
+    let last = lines.last ?? ""
+    // So that what the clipboard has afterwards was put there by the choice.
+    copy("sst: nothing was chosen")
+    // ↑ in a menu with nothing highlighted goes to its last entry.
+    press(key: 126)
+    var highlighted: String?
+    _ = waitUntil(2) {
+        highlighted = highlightedEntry()
+        return highlighted != nil
+    }
+    say("      ↑ highlights: \(highlighted ?? "nothing that can be read")")
+    if let other = highlighted, other != last {
+        // Return would choose that now, which may be a browser to start.
+        for _ in 1...3 {
+            pressEscape()
+        }
+        stop("↑ went to \"\(other)\" and not to the picker's last entry, \"\(last)\"")
+    }
+    // Return chooses what is highlighted.
+    press(key: 36)
+    guard waitUntil(5, { copied() == shown }) else {
+        let still = pickerEntries().isEmpty ? "is gone" : "is still up"
+        for _ in 1...3 {
+            pressEscape()
+        }
+        stop("↑ and Return did not choose \"\(last)\": the clipboard has \"\(copied())\" and not \(shown). The picker \(still)")
+    }
+    say("ok    ↑ and Return chose \"\(last)\": the clipboard has \(shown)")
+    guard waitUntil(5, { pickerEntries().isEmpty }) else {
+        stop("the picker did not close after the choice")
+    }
+
+    say("-- Off in the menu gives the keys back")
+    var menuSaid = ""
+    let hotkeyEntry: ([AXUIElement]) -> AXUIElement? = { listed in
+        let found = listed.first { entry in
+            let title = text(entry, kAXTitleAttribute) ?? ""
+            return title.contains("Hotkey for Copied Link") || title.contains("Tastenkürzel für kopierten Link")
+        }
+        if let title = found.flatMap({ text($0, kAXTitleAttribute) }) {
+            menuSaid = title
+        }
+        return found
+    }
+    guard clickDownMenu([hotkeyEntry, entryTitled(["Off", "Aus"])]) else {
+        stop("SuperSurfer's menu has no way to switch the hotkey off; where the test looked it has \(menuAtLastMiss)")
+    }
+    say("      the menu said: \(menuSaid)")
+    pointerToTheMiddle()
+    copy(link)
+    pressHotkey()
+    stays("\(keys) opens nothing", of: calculator, for: 2) {
+        pickerEntries().isEmpty
+    }
+
+    say("-- chosen in the menu again, the keys open the picker again")
+    guard clickDownMenu([hotkeyEntry, entryTitled([keys])]) else {
+        stop("SuperSurfer's menu does not offer \(keys); where the test looked it has \(menuAtLastMiss)")
+    }
+    say("      the menu said: \(menuSaid)")
+    guard menuSaid.hasSuffix(": Off") || menuSaid.hasSuffix(": Aus") else {
+        stop("with the hotkey switched off the menu says \"\(menuSaid)\"")
+    }
+    _ = openWithHotkey()
+    say("ok    it is up")
+
+    say("-- a letter goes to an entry that begins with it")
+    // 1 is the key that has S on it, and every Mac has Safari.
+    press(key: 1)
+    var jumped: String?
+    _ = waitUntil(2) {
+        jumped = highlightedEntry()
+        return jumped != nil
+    }
+    guard let found = jumped, found.lowercased().hasPrefix("s") else {
+        let went = jumped.map { "to \"" + $0 + "\"" } ?? "to no entry"
+        for _ in 1...3 {
+            pressEscape()
+        }
+        stop("the letter S went \(went)")
+    }
+    say("ok    S goes to \(found)")
+    closePicker(showing: mark)
+    say("ok    and Escape closed the picker")
+
+    calculator.terminate()
+}
+
 switch CommandLine.arguments.dropFirst().first {
 case "shortcuts":
     let arguments = Array(CommandLine.arguments.dropFirst(2))
@@ -2213,8 +2502,10 @@ case "minimize":
     testMinimize()
 case "menu":
     testMenu()
+case "hotkey":
+    testHotkey()
 default:
-    say("usage: dock-click-test preflight | control | hide | minimize | menu")
+    say("usage: dock-click-test preflight | control | hide | minimize | menu | hotkey")
     exit(2)
 }
 say("passed")
